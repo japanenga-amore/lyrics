@@ -170,11 +170,11 @@ async function generate(only) {
   const force = redo || !!only, before = structuredClone(s), jobs = [], same = new Map();
   heads.forEach(toks => jobs.push({head: true, toks, to: [{ja: toks}]}));
   todo.forEach(l => { const k = plain(l.ja), j = same.get(k); if (j) return j.to.push(l); const n = {head: false, toks: l.ja, to: [l]}; same.set(k, n); jobs.push(n); });
-  running = new AbortController(); $('gen').textContent = '停止'; note(`正在處理 ${todo.length} 句，通常不到一分鐘`);
+  running = new AbortController(); $('gen').textContent = '停止'; let via = ''; const t0 = Date.now(), tick = () => note(`正在處理 ${todo.length} 句，已經 ${Math.round((Date.now() - t0) / 1000)} 秒。${via}`), timer = only ? 0 : setInterval(tick, 1000); tick();
   let res;
-  try { res = await aiRun(jobs, {key: keyNow(), model: modelNow(), signal: running.signal, onProgress: n => note(`已完成 ${n} / ${jobs.length}`)}); }
+  try { res = await aiRun(jobs, {key: keyNow(), model: modelNow(), signal: running.signal, onSwitch: n => { via = `剛才忙線，已改用 ${n}。`; tick(); }}); }
   catch (e) { console.error(e); res = {done: new Map(), error: {message: '發生沒料到的問題，歌詞都還在。請再按一次。'}, note: ''}; }
-  running = null; $('gen').textContent = '產生注音與翻譯';
+  clearInterval(timer); running = null; $('gen').textContent = '產生注音與翻譯';
   // 等待期間使用者可能改過歌詞，只寫回內容仍相同的句子
   for (const [j, a] of res.done) for (const l of j.to) {
     if (!state.songs.includes(s)) break;

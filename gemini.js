@@ -2,7 +2,8 @@
 const AI = {
   base: 'https://generativelanguage.googleapis.com/v1beta/models/',
   models: {'gemini-4-hydrogen': 'Gemini 4 Hydrogen', 'gemini-3.8-flash': 'Gemini 3.8 Flash'},
-  timeout: 120000,
+  timeout: 60000,
+  busyUntil: {}, // 剛忙線過的模型，十分鐘內先用另一個
 };
 class AiError extends Error { constructor(kind, msg) { super(msg); this.kind = kind; } }
 
@@ -42,7 +43,7 @@ const aiTest = (key, model) => aiFetch(model, key);
 
 async function aiAsk(payload, key, model, signal) {
   const make = config => ({systemInstruction: {parts: [{text: AI_RULES}]}, contents: [{role: 'user', parts: [{text: JSON.stringify(payload)}]}], generationConfig: config});
-  const base = {responseMimeType: 'application/json', thinkingConfig: {thinkingLevel: 'MEDIUM'}};
+  const base = {responseMimeType: 'application/json', thinkingConfig: {thinkingLevel: 'LOW'}};
   let d;
   try { d = await aiFetch(model + ':generateContent', key, make({...base, responseJsonSchema: AI_SCHEMA}), signal); }
   catch (e) { // 若 Google 改了格式設定的寫法，退回只用文字說明格式
@@ -60,17 +61,19 @@ const hira = s => String(s ?? '').normalize('NFKC').replace(/[ァ-ヶ]/g, c => S
 const goodRuby = s => /^[ぁ-ゖーゝゞ]+$/.test(s);
 
 // jobs：[{head:true|false, toks, zh}]。回傳 Map(job → {r:[…], zh})，沒成功的不在裡面。
-async function aiRun(jobs, {key, model, signal, onProgress}) {
-  const done = new Map(); let calls = 0, usedModel = model, note = '';
-  const other = Object.keys(AI.models).find(m => m !== model);
+async function aiRun(jobs, {key, model, signal, onProgress, onSwitch}) {
+  const other = Object.keys(AI.models).find(m => m !== model), resting = m => (AI.busyUntil[m] || 0) > Date.now();
+  const done = new Map(); let calls = 0, switched = false, usedModel = resting(model) && !resting(other) ? other : model;
+  const swap = () => usedModel === model ? other : model;
   const ask = async payload => {
-    for (let tries = 0; ; tries++) {
+    for (;;) {
       try { calls++; return await aiAsk(payload, key, usedModel, signal); }
       catch (e) {
         if (!['busy', 'quota', 'model'].includes(e.kind)) throw e;
-        if (e.kind === 'busy' && tries === 0) { await new Promise(r => setTimeout(r, 2500)); if (signal?.aborted) throw new AiError('stop', '已停止。'); continue; }
-        if (usedModel === other) throw e;
-        usedModel = other; note = `${AI.models[model]} 忙線，這次改用 ${AI.models[other]}。`;
+        // 忙線或次數用完就立刻換另一個模型，不原地等待；兩個都不行才停
+        AI.busyUntil[usedModel] = Date.now() + 6e5;
+        if (switched) throw e;
+        switched = true; usedModel = swap(); onSwitch?.(AI.models[usedModel]);
       }
     }
   };
@@ -96,5 +99,5 @@ async function aiRun(jobs, {key, model, signal, onProgress}) {
   };
   let error = null;
   try { await run(jobs, 0); } catch (e) { if (!(e instanceof AiError)) throw e; error = e; }
-  return {done, error, note};
+  return {done, error, note: usedModel === model ? '' : `${AI.models[model]} 忙線，這次用的是 ${AI.models[usedModel]}。`};
 }
