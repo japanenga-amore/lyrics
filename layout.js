@@ -116,7 +116,28 @@ function comfortSizes(song) {
   const c = largest(.7, hi, false) ?? largest(.45, hi, true);
   return c === null ? at(.7) : at(c);
 }
-function pageLayout(song) { const sizes = comfortSizes(song); return {sizes, ...layoutSong(song, sizes)}; }
+// 勾選「填滿一頁」時：保持使用者調好的日文與中文比例，一起放到放得下的最大，
+// 剩餘高度交給行距（不小於使用者的設定）。注音和歌名不動，song.sizes 也不會被改掉。
+const FILL = {noWrap: 13, wrapMax: 18}; // 低於幾級才准換行、換行時的日文上限
+function fillSizes(song) {
+  if (!song.lines.length) return null;
+  const want = song.sizes, ratio = want.zh / want.ja;
+  const fits = (s, wrapOk) => { const l = layoutSong(song, s); return l.pages.length === 1 && (wrapOk || !l.wrapped); };
+  const search = (from, to, wrapOk) => {
+    for (let ja = from; ja >= to; ja -= .5) {
+      const zh = Math.min(SIZE.zh.max, Math.max(SIZE.zh.min, Math.round(ja * ratio * 2) / 2)), s = {...want, ja, zh};
+      if (fits(s, wrapOk)) return s;
+    }
+    return null;
+  };
+  let wrapOk = false, best = search(SIZE.ja.max, FILL.noWrap, false);
+  if (!best) { wrapOk = true; best = search(FILL.wrapMax, SIZE.ja.min, true); }
+  if (!best) return null;
+  let lo = best.lead, hi = SIZE.lead.max;
+  while (hi > lo) { const m = Math.ceil((lo + hi) / 2); if (fits({...best, lead: m}, wrapOk)) lo = m; else hi = m - 1; }
+  return {...best, lead: lo};
+}
+function pageLayout(song) { const sizes = (song.fillPage && fillSizes(song)) || comfortSizes(song); return {sizes, ...layoutSong(song, sizes)}; }
 
 // 產生 PDF
 // ＊放在左邊界，歌詞的起點仍然對齊

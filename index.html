@@ -8,7 +8,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-180.png">
-<link rel="stylesheet" href="style.css?v=12201529">
+<link rel="stylesheet" href="style.css?v=12201534">
 </head>
 <body>
 <header class="bar">
@@ -43,6 +43,7 @@
     <button id="gen" class="main wide">產生注音與翻譯</button>
     <p id="genNote" class="note" role="status"></p>
     <fieldset class="sizes"><legend>字體大小與行距</legend><div id="sizes"></div>
+      <label class="fillopt"><input type="checkbox" id="fillPage">填滿一頁</label><p class="note">先調好大小和行距，最後再勾選。</p>
       <div class="row"><button id="sizeReset" class="text">恢復預設</button><button id="sizeAll" class="text">套用到所有歌曲</button></div>
     </fieldset>
   </section>
@@ -110,9 +111,9 @@ addEventListener('error', e => {
   if (el) el.textContent = '工具沒有啟動成功，請重新整理。之前存的歌都還在。（' + (file ? '沒有載入 ' + file.split('/').pop().split('?')[0] : e.message || '未知的問題') + '）';
 }, true);
 </script>
-<script src="samples.js?v=12201529"></script>
-<script src="layout.js?v=12201529"></script>
-<script src="gemini.js?v=12201529"></script>
-<script src="app.js?v=12201529"></script>
+<script src="samples.js?v=12201534"></script>
+<script src="layout.js?v=12201534"></script>
+<script src="gemini.js?v=12201534"></script>
+<script src="app.js?v=12201534"></script>
 </body>
 </html>
