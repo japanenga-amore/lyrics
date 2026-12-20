@@ -5,7 +5,7 @@ const SIZE = {
   ja: {name: '日文', def: 18, min: 9, max: 28},
   ruby: {name: '注音', def: 11, min: 4, max: 16},
   zh: {name: '中文', def: 17, min: 9, max: 28},
-  lead: {name: '行距', def: 100, min: 90, max: 200, step: 5, unit: '%'}, // 100% 時，預設字體的六句三段剛好放進一頁
+  lead: {name: '行距', def: 100, min: 85, max: 300, step: 1, unit: '%'}, // 100% 時，預設字體的六句三段剛好放進一頁
 };
 const FONTS = {}; // jp, bold, tc：字型檔資料與量字寬工具
 
@@ -78,7 +78,7 @@ function layoutSong(song, sizes = song.sizes) {
   const full = song.lines.map(l => [setRuby(l.ja, sizes.ja, sizes.ruby, 'jp', 1e6)[0].w, textWidth(l.zh, sizes.zh, 'tc')]);
   const ja = Math.max(0, ...full.map(f => f[0])), zh = Math.max(0, ...full.map(f => f[1]));
   const room = inner - PAGE.gap;
-  let jaW = Math.max(room * .5, Math.min(ja, room - Math.min(zh, room * .42)));
+  const jaW = Math.max(Math.min(room * .5, room - zh), Math.min(ja, room - Math.min(zh, room * .42)));
   const zhX = PAGE.mx + jaW + PAGE.gap, zhW = room - jaW;
 
   const stars = starsOf(song);
@@ -103,7 +103,7 @@ function comfortSizes(song) {
   const want = song.sizes, names = ['ja', 'zh', 'lead']; // 只自動調整這三項；注音和歌名維持使用者設定
   const at = c => ({...want, ...Object.fromEntries(names.map(n => {
     const v = SIZE[n], step = v.step || .5;
-    return [n, Math.max(v.min, Math.min(want[n], Math.floor(v.def * c / step + 1e-6) * step))];
+    return [n, Math.max(n === 'lead' ? Math.min(want.lead, 88) : v.min, Math.min(want[n], Math.floor(v.def * c / step + 1e-6) * step))];
   }))});
   const fits = (c, wrapOk) => { const l = layoutSong(song, at(c)); return l.pages.length === 1 && (wrapOk || !l.wrapped); };
   const largest = (lo, hi, wrapOk) => {
@@ -116,26 +116,31 @@ function comfortSizes(song) {
   const c = largest(.7, hi, false) ?? largest(.45, hi, true);
   return c === null ? at(.7) : at(c);
 }
-// 還有空間時填滿一頁：先等比例放大日文和中文，放不下更大的字之後，剩餘高度交給行距
-const GROW = {ja: 24, zh: 23}; // 自動放大的上限，避免字大到和注音不協調
-function fillSizes(song, base) {
-  if (!song.lines.length) return base;
+// 自動填滿一頁：以日文最大為優先。從最大的日文開始試，中文和行距配合它讓出空間；
+// 日文定案後，中文盡量放大（不超過日文），最後剩餘的高度交給行距。
+const AUTO = {lead: 88, zh: .72, noWrap: 13, wrapMax: 18}; // 行距下限 %、中文至少是日文的幾倍、低於幾級才准換行、換行時日文上限
+function fillSizes(song) {
+  if (!song.lines.length) return null;
+  const auto = song.leadAuto !== false, lead0 = auto ? AUTO.lead : song.sizes.lead;
   const fits = (s, wrapOk) => { const l = layoutSong(song, s); return l.pages.length === 1 && (wrapOk || !l.wrapped); };
-  if (!fits(base, true)) return base;
-  let best = base;
-  const half = v => Math.floor(v * 2 + 1e-6) / 2, grow = (n, k) => Math.max(base[n], Math.min(GROW[n], half(base[n] * k)));
-  if (fits(base, false)) for (let k = 1.02; k < 2.8; k += .02) {
-    const s = {...base, ja: grow('ja', k), zh: grow('zh', k)};
-    if (s.ja === best.ja && s.zh === best.zh) continue;
-    if (!fits(s, false)) break;
-    best = s;
-  }
-  const wrapOk = !fits(best, false);
-  let lo = best.lead, hi = Math.max(lo, SIZE.lead.max);
-  while (hi - lo >= 1) { const m = Math.ceil((lo + hi) / 2); if (fits({...best, lead: m}, wrapOk)) lo = m; else hi = m - 1; }
+  const search = (from, to, wrapOk) => {
+    for (let ja = from; ja >= to; ja -= .5) {
+      const s = {...song.sizes, ja, lead: lead0}, lo = Math.max(SIZE.zh.min, Math.ceil(ja * AUTO.zh * 2) / 2);
+      if (!fits({...s, zh: lo}, wrapOk)) continue;
+      let zh = Math.max(lo, Math.floor(ja * .95 * 2) / 2);
+      while (zh > lo && !fits({...s, zh}, wrapOk)) zh -= .5;
+      return {...s, zh};
+    }
+    return null;
+  };
+  let wrapOk = false, best = search(SIZE.ja.max, AUTO.noWrap, false);
+  if (!best) { wrapOk = true; best = search(AUTO.wrapMax, SIZE.ja.min, true); }
+  if (!best || !auto) return best;
+  let lo = best.lead, hi = SIZE.lead.max;
+  while (hi > lo) { const m = Math.ceil((lo + hi) / 2); if (fits({...best, lead: m}, wrapOk)) lo = m; else hi = m - 1; }
   return {...best, lead: lo};
 }
-function pageLayout(song) { const fit = comfortSizes(song), sizes = song.fill === false ? fit : fillSizes(song, fit); return {sizes, ...layoutSong(song, sizes)}; }
+function pageLayout(song) { const sizes = (song.fill !== false && fillSizes(song)) || comfortSizes(song); return {sizes, ...layoutSong(song, sizes)}; }
 
 // 產生 PDF
 // ＊放在左邊界，歌詞的起點仍然對齊
