@@ -8,7 +8,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-180.png">
-<link rel="stylesheet" href="style.css?v=12201521">
+<link rel="stylesheet" href="style.css?v=12201529">
 </head>
 <body>
 <header class="bar">
@@ -52,7 +52,7 @@
       <div class="desk-tabs" role="group" aria-label="切換右側畫面"><button data-view="preview">預覽</button><button data-view="lines">逐句修改</button></div>
       <p id="over" role="status"></p>
     </div>
-    <div id="preview"><p id="loading">正在載入字型 <span id="pct">0</span>%</p></div>
+    <div id="preview"><p id="loading">正在準備預覽 <span id="pct">0</span>%，可以先輸入歌詞</p></div>
     <div id="lines"></div>
   </section>
 </main>
@@ -102,11 +102,17 @@
 
 <div id="toast" role="status" hidden><span></span><button id="undo">復原</button></div>
 
-<script src="lib/pdf-lib.min.js"></script>
-<script src="lib/fontkit.umd.min.js"></script>
-<script src="samples.js?v=12201521"></script>
-<script src="layout.js?v=12201521"></script>
-<script src="gemini.js?v=12201521"></script>
-<script src="app.js?v=12201521"></script>
+<script>
+// 程式沒有啟動時，在畫面上說明，不讓使用者看到空白的工具
+addEventListener('error', e => {
+  if (window.appStarted) return;
+  const el = document.getElementById('loading'), file = e.target && e.target.src;
+  if (el) el.textContent = '工具沒有啟動成功，請重新整理。之前存的歌都還在。（' + (file ? '沒有載入 ' + file.split('/').pop().split('?')[0] : e.message || '未知的問題') + '）';
+}, true);
+</script>
+<script src="samples.js?v=12201529"></script>
+<script src="layout.js?v=12201529"></script>
+<script src="gemini.js?v=12201529"></script>
+<script src="app.js?v=12201529"></script>
 </body>
 </html>

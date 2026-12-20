@@ -304,22 +304,30 @@ $('bkIn').onchange = async e => {
 };
 
 /* ---------- 啟動 ---------- */
+// 製作 PDF 的程式比較大，等畫面出來後才在背景載入；失敗會再試兩次
+const addScript = src => new Promise((ok, no) => { const el = document.createElement('script'); el.src = src; el.onload = ok; el.onerror = () => { el.remove(); no(Error(src)); }; document.head.append(el); });
+const retry = async f => { for (let i = 0; ; i++) try { return await f(); } catch (e) { if (i > 1) throw e; await new Promise(r => setTimeout(r, 1500)); } };
 async function loadFonts() {
+  const libs = Promise.all(['lib/pdf-lib.min.js', 'lib/fontkit.umd.min.js'].map(f => retry(() => addScript(f)))); libs.catch(() => {});
   const files = {jp: 'jp-500', bold: 'jp-700', tc: 'tc-500'}, total = 13395328; let got = 0;
-  await Promise.all(Object.entries(files).map(async ([k, f]) => {
+  await Promise.all(Object.entries(files).map(([k, f]) => retry(async () => {
+    let mine = 0; try {
     const r = await fetch(`fonts/${f}.ttf`); if (!r.ok) throw Error(f);
     const parts = [], rd = r.body.getReader();
-    for (;;) { const {done, value} = await rd.read(); if (done) break; parts.push(value); got += value.length; if ($('pct')) $('pct').textContent = Math.min(99, Math.round(got / total * 100)); }
+    for (;;) { const {done, value} = await rd.read(); if (done) break; parts.push(value); got += value.length; mine += value.length; if ($('pct')) $('pct').textContent = Math.min(99, Math.round(got / total * 100)); }
     const bytes = new Uint8Array(await new Blob(parts).arrayBuffer());
-    FONTS[k] = {bytes, kit: fontkit.create(bytes)};
-  }));
+    await libs; FONTS[k] = {bytes, kit: fontkit.create(bytes)};
+    } catch (e) { got -= mine; throw e; }
+  })));
   await Promise.all(['500 16px "Lyric JP"', '700 16px "Lyric JP"', '500 16px "Lyric TC"'].map(f => document.fonts.load(f, 'あ中')));
   ready = true; drawPreview();
 }
 function start(d) {
-  load(d?.state); setView(d?.view || (innerWidth < 861 ? 'input' : 'preview')); redraw(true);
-  loadFonts().catch(() => { $('preview').innerHTML = '<p id="loading">字型沒有載入成功。請確認網路後重新整理，歌詞都還在。</p>'; });
+  window.appStarted = true; load(d?.state); setView(d?.view || (innerWidth < 861 ? 'input' : 'preview')); redraw(true);
+  loadFonts().catch(() => { $('preview').innerHTML = '<p id="loading">預覽需要的檔案沒有下載完成。請確認網路後重新整理，歌詞都還在。</p>'; });
 }
+// 字型和 PDF 程式下載一次後留在這台裝置，之後打開不用再等
+if (!window.claude && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 window.claude?.hot?.snapshot(() => ({state, view}));
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data);
 }
