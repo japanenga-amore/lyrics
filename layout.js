@@ -5,7 +5,7 @@ const SIZE = {
   ja: {name: '日文', def: 18, min: 9, max: 28},
   ruby: {name: '注音', def: 11, min: 4, max: 16},
   zh: {name: '中文', def: 17, min: 9, max: 28},
-  lead: {name: '行距', def: 100, min: 85, max: 300, step: 1, unit: '%'}, // 100% 時，預設字體的六句三段剛好放進一頁
+  lead: {name: '行距', def: 100, min: 90, max: 200, step: 5, unit: '%'}, // 100% 時，預設字體的六句三段剛好放進一頁
 };
 const FONTS = {}; // jp, bold, tc：字型檔資料與量字寬工具
 
@@ -103,7 +103,7 @@ function comfortSizes(song) {
   const want = song.sizes, names = ['ja', 'zh', 'lead']; // 只自動調整這三項；注音和歌名維持使用者設定
   const at = c => ({...want, ...Object.fromEntries(names.map(n => {
     const v = SIZE[n], step = v.step || .5;
-    return [n, Math.max(n === 'lead' ? Math.min(want.lead, 88) : v.min, Math.min(want[n], Math.floor(v.def * c / step + 1e-6) * step))];
+    return [n, Math.max(v.min, Math.min(want[n], Math.floor(v.def * c / step + 1e-6) * step))];
   }))});
   const fits = (c, wrapOk) => { const l = layoutSong(song, at(c)); return l.pages.length === 1 && (wrapOk || !l.wrapped); };
   const largest = (lo, hi, wrapOk) => {
@@ -117,15 +117,14 @@ function comfortSizes(song) {
   return c === null ? at(.7) : at(c);
 }
 // 自動填滿一頁：以日文最大為優先。從最大的日文開始試，中文和行距配合它讓出空間；
-// 日文定案後，中文盡量放大（不超過日文），最後剩餘的高度交給行距。
-const AUTO = {lead: 88, zh: .72, noWrap: 13, wrapMax: 18}; // 行距下限 %、中文至少是日文的幾倍、低於幾級才准換行、換行時日文上限
+// 日文定案後，中文盡量放大（不超過日文），最後剩餘的高度交給行距。行距不會小於使用者的設定。
+const AUTO = {zh: .72, noWrap: 13, wrapMax: 18}; // 中文至少是日文的幾倍、低於幾級才准換行、換行時日文上限
 function fillSizes(song) {
   if (!song.lines.length) return null;
-  const auto = song.leadAuto !== false, lead0 = auto ? AUTO.lead : song.sizes.lead;
   const fits = (s, wrapOk) => { const l = layoutSong(song, s); return l.pages.length === 1 && (wrapOk || !l.wrapped); };
   const search = (from, to, wrapOk) => {
     for (let ja = from; ja >= to; ja -= .5) {
-      const s = {...song.sizes, ja, lead: lead0}, lo = Math.max(SIZE.zh.min, Math.ceil(ja * AUTO.zh * 2) / 2);
+      const s = {...song.sizes, ja}, lo = Math.max(SIZE.zh.min, Math.ceil(ja * AUTO.zh * 2) / 2);
       if (!fits({...s, zh: lo}, wrapOk)) continue;
       let zh = Math.max(lo, Math.floor(ja * .95 * 2) / 2);
       while (zh > lo && !fits({...s, zh}, wrapOk)) zh -= .5;
@@ -135,8 +134,8 @@ function fillSizes(song) {
   };
   let wrapOk = false, best = search(SIZE.ja.max, AUTO.noWrap, false);
   if (!best) { wrapOk = true; best = search(AUTO.wrapMax, SIZE.ja.min, true); }
-  if (!best || !auto) return best;
-  let lo = best.lead, hi = SIZE.lead.max;
+  if (!best) return best;
+  let lo = best.lead, hi = Math.max(best.lead, SIZE.lead.max);
   while (hi > lo) { const m = Math.ceil((lo + hi) / 2); if (fits({...best, lead: m}, wrapOk)) lo = m; else hi = m - 1; }
   return {...best, lead: lo};
 }
