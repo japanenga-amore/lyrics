@@ -31,7 +31,7 @@ function partsOf(lines, breaks) {
   lines.forEach((l, i) => { if (breaks.includes(i)) p = Math.min(2, p + 1); out[p].push(plain(l.ja)); });
   return out.map(r => r.join('\n'));
 }
-function newSong(sizes) { return {id: uid(), title: [], singer: [], parts: ['', '', ''], tpl: '3', lines: [], breaks: [], sizes: {...(sizes || defSizes())}}; }
+function newSong(sizes) { return {id: uid(), title: [], singer: [], parts: ['', '', ''], tpl: '3', lines: [], breaks: [], fill: true, sizes: {...(sizes || defSizes())}}; }
 function fromSample(d) {
   const s = newSong(); s.title = tokenize(d.title); s.singer = tokenize(d.singer); s.tpl = d.tpl;
   s.lines = d.text.split('\n').map(r => { const [ja, zh] = r.split('|'); return {ja: tokenize(ja), zh}; });
@@ -46,6 +46,7 @@ function clean(o, version) {
   s.lines = (Array.isArray(o?.lines) ? o.lines : []).map(l => ({ja: toks(l?.ja), zh: str(l?.zh), ...(typeof l?.star === 'boolean' ? {star: l.star} : {})})).filter(l => l.ja.length);
   s.breaks = (Array.isArray(o?.breaks) ? o.breaks : []).filter(b => Number.isInteger(b) && b > 0 && b < s.lines.length);
   s.parts = Array.isArray(o?.parts) ? [0, 1, 2].map(i => str(o.parts[i])) : partsOf(s.lines, s.breaks); applyParts(s);
+  s.fill = o?.fill !== false;
   for (const k in SIZE) { const v = Number(o?.sizes?.[k]); if (v) s.sizes[k] = Math.min(SIZE[k].max, Math.max(SIZE[k].min, v)); }
   // 第 1 版的預設是日文 17、注音 9；沒改過的歌換成新預設
   if (!(version >= 2) && s.sizes.ja === 17 && s.sizes.ruby === 9) { s.sizes.ja = SIZE.ja.def; s.sizes.ruby = SIZE.ruby.def; }
@@ -78,7 +79,7 @@ function drawParts(fill) {
   $('spread').hidden = !(/\n[ \t　]*\n/.test(s.parts[0].trim()) && !s.parts[1].trim() && !s.parts[2].trim());
 }
 function drawSizes() {
-  const s = cur();
+  const s = cur(); $('fill').checked = s.fill;
   for (const k in SIZE) { $('r-' + k).value = s.sizes[k]; if (document.activeElement !== $('n-' + k)) $('n-' + k).value = s.sizes[k]; }
 }
 function drawPreview() {
@@ -95,9 +96,9 @@ function drawPreview() {
       return `<g role="button" tabindex="0" data-li="${it.kind === 'title' ? 't' : it.li}" data-ti="${k.ti}" aria-label="修改 ${esc(k.t)} 的注音"><rect class="hit" x="${n(it.x0 + x)}" y="${n(it.y - it.size - it.ruby)}" width="${n(w)}" height="${n(it.size * 1.2 + it.ruby)}"/>${body}</g>`;
     }).join('');
   }).join('') + '</svg>').join('');
-  const cut = Object.keys(SIZE).filter(k => sizes[k] < s.sizes[k]);
+  const cut = Object.keys(SIZE).filter(k => sizes[k] !== s.sizes[k]);
   for (const k in SIZE) $('a-' + k).textContent = cut.includes(k) ? `實際 ${sizes[k]}` : '';
-  $('over').textContent = pages.length > 1 ? `歌詞較長，縮到好讀的最小字體後仍需 ${pages.length} 頁` : cut.length ? '已自動縮到一頁' : '';
+  $('over').textContent = pages.length > 1 ? `歌詞較長，縮到好讀的最小字體後仍需 ${pages.length} 頁` : cut.length ? s.fill ? '已自動調整成剛好一頁' : '已自動縮到一頁' : '';
 }
 function drawLines() {
   const s = cur(), head = headOf(s), stars = starsOf(s);
@@ -125,8 +126,9 @@ $('sizes').addEventListener('input', e => {
   cur().sizes[k] = v; drawSizes(); drawPreview(); save();
 });
 $('sizes').addEventListener('focusout', () => setTimeout(drawSizes));
-$('sizeReset').onclick = () => { cur().sizes = defSizes(); drawSizes(); drawPreview(); save(); };
-$('sizeAll').onclick = () => { state.songs.forEach(s => s.sizes = {...cur().sizes}); save(); toast('已套用到所有歌曲'); };
+$('fill').onchange = e => { cur().fill = e.target.checked; drawPreview(); save(); };
+$('sizeReset').onclick = () => { cur().sizes = defSizes(); cur().fill = true; drawSizes(); drawPreview(); save(); };
+$('sizeAll').onclick = () => { state.songs.forEach(s => { s.sizes = {...cur().sizes}; s.fill = cur().fill; }); save(); toast('已套用到所有歌曲'); };
 // 改名字時，沒有變動的漢字保留原本的注音
 const retitle = (toks, v) => { const old = new Map(toks.filter(k => k.r).map(k => [k.t, k.r])); return tokenize(v).map(k => k.r === '' && old.has(k.t) ? {...k, r: old.get(k.t)} : k); };
 $('title').oninput = e => { const s = cur(); s.title = retitle(s.title, e.target.value); drawSongs(); redraw(); };
@@ -189,7 +191,7 @@ async function generate(only) {
 $('gen').onclick = () => generate();
 document.addEventListener('click', e => { const v = e.target.closest('[data-view]'); if (v) setView(v.dataset.view); if (e.target.closest('.close')) e.target.closest('dialog').close(); });
 $('songs').onclick = e => { if ($('songs').dataset.moved) return; const b = e.target.closest('button'); if (b) { state.cur = b.dataset.id; redraw(true); } };
-$('add').onclick = () => { const s = newSong(cur().sizes); state.songs.push(s); state.cur = s.id; setView('input'); redraw(true); $('title').focus(); };
+$('add').onclick = () => { const s = newSong(cur().sizes); s.fill = cur().fill; state.songs.push(s); state.cur = s.id; setView('input'); redraw(true); $('title').focus(); };
 // 拖動排序：上方的歌名用滑鼠左右拖，「排序」視窗用把手上下拖（手機也能用）
 function sortable(box, pick, vertical, done) {
   let it = null, start = 0, moved = false;

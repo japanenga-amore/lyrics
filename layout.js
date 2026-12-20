@@ -116,7 +116,26 @@ function comfortSizes(song) {
   const c = largest(.7, hi, false) ?? largest(.45, hi, true);
   return c === null ? at(.7) : at(c);
 }
-function pageLayout(song) { const sizes = comfortSizes(song); return {sizes, ...layoutSong(song, sizes)}; }
+// 還有空間時填滿一頁：先等比例放大日文和中文，放不下更大的字之後，剩餘高度交給行距
+const GROW = {ja: 24, zh: 23}; // 自動放大的上限，避免字大到和注音不協調
+function fillSizes(song, base) {
+  if (!song.lines.length) return base;
+  const fits = (s, wrapOk) => { const l = layoutSong(song, s); return l.pages.length === 1 && (wrapOk || !l.wrapped); };
+  if (!fits(base, true)) return base;
+  let best = base;
+  const half = v => Math.floor(v * 2 + 1e-6) / 2, grow = (n, k) => Math.max(base[n], Math.min(GROW[n], half(base[n] * k)));
+  if (fits(base, false)) for (let k = 1.02; k < 2.8; k += .02) {
+    const s = {...base, ja: grow('ja', k), zh: grow('zh', k)};
+    if (s.ja === best.ja && s.zh === best.zh) continue;
+    if (!fits(s, false)) break;
+    best = s;
+  }
+  const wrapOk = !fits(best, false);
+  let lo = best.lead, hi = Math.max(lo, SIZE.lead.max);
+  while (hi - lo >= 1) { const m = Math.ceil((lo + hi) / 2); if (fits({...best, lead: m}, wrapOk)) lo = m; else hi = m - 1; }
+  return {...best, lead: lo};
+}
+function pageLayout(song) { const fit = comfortSizes(song), sizes = song.fill === false ? fit : fillSizes(song, fit); return {sizes, ...layoutSong(song, sizes)}; }
 
 // 產生 PDF
 // ＊放在左邊界，歌詞的起點仍然對齊
