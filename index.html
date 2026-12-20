@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>歌詞對照</title>
+<meta name="claude:search" content="日文歌詞中譯對照工具。左邊貼上日文歌詞並調整字體大小，右邊看到 A4 頁面：日文加注音在左、繁體中文在右，並可輸出 PDF。外觀是暖白紙張配藍染色。">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-180.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="bar">
+  <h1>歌詞對照</h1>
+  <nav id="songs" aria-label="歌曲"></nav>
+  <button id="add" class="quiet">加一首歌</button>
+  <button id="setOpen" class="quiet">設定</button>
+  <button id="backupOpen" class="quiet">備份</button>
+  <button id="exportOpen" class="main">輸出 PDF</button>
+</header>
+
+<div class="mobile-tabs" role="group" aria-label="切換畫面">
+  <button data-view="input">輸入</button><button data-view="lines">逐句修改</button><button data-view="preview">預覽</button>
+</div>
+
+<main>
+  <section class="panel" aria-label="輸入與設定">
+    <div class="pair">
+      <label>歌名<input id="title" autocomplete="off"></label>
+      <label>歌手<input id="singer" autocomplete="off"></label>
+    </div>
+    <fieldset class="choice"><legend>歌詞段落</legend>
+      <label><input type="radio" name="tpl" value="3"><span>三段</span></label>
+      <label><input type="radio" name="tpl" value="2.5"><span>兩段半</span></label>
+    </fieldset>
+    <div id="parts" role="group" aria-label="日文歌詞">
+      <label><span id="pn0">第一段</span><textarea id="p0" data-p="0" rows="6" spellcheck="false" lang="ja" placeholder="貼上第一段，一句一行"></textarea></label>
+      <label><span id="pn1">第二段</span><textarea id="p1" data-p="1" rows="6" spellcheck="false" lang="ja" placeholder="貼上第二段，一句一行"></textarea></label>
+      <label><span id="pn2">第三段</span><textarea id="p2" data-p="2" rows="6" spellcheck="false" lang="ja" placeholder="貼上第三段，一句一行"></textarea></label>
+      <button id="spread" class="quiet" hidden>把整首歌分到三格</button>
+    </div>
+    <button id="gen" class="main wide">產生注音與翻譯</button>
+    <p id="genNote" class="note" role="status"></p>
+    <fieldset class="sizes"><legend>字體大小與行距</legend><div id="sizes"></div>
+      <div class="row"><button id="sizeReset" class="text">恢復預設</button><button id="sizeAll" class="text">套用到所有歌曲</button></div>
+    </fieldset>
+    <div class="row songtools"><button id="left" class="text">往前移</button><button id="right" class="text">往後移</button><button id="del" class="text warn">刪除這首歌</button></div>
+  </section>
+
+  <section class="stage">
+    <div class="stagebar">
+      <div class="desk-tabs" role="group" aria-label="切換右側畫面"><button data-view="preview">預覽</button><button data-view="lines">逐句修改</button></div>
+      <p id="over" role="status"></p>
+    </div>
+    <div id="preview"><p id="loading">正在載入字型 <span id="pct">0</span>%</p></div>
+    <div id="lines"></div>
+  </section>
+</main>
+
+<dialog id="rubyDlg" aria-labelledby="rubyBase"><form method="dialog">
+  <p id="rubyBase"></p>
+  <label>注音<input id="rubyIn" autocomplete="off" lang="ja"></label>
+  <div class="row"><button value="ok" class="main">儲存注音</button><button value="clear" class="quiet">拿掉注音</button><button value="cancel" class="text">取消</button></div>
+</form></dialog>
+
+<dialog id="zhDlg" aria-labelledby="zhBase"><form method="dialog">
+  <p id="zhBase" lang="ja"></p>
+  <label>中文翻譯<input id="zhIn" autocomplete="off"></label>
+  <div class="row"><button value="ok" class="main">儲存翻譯</button><button value="cancel" class="text">取消</button></div>
+</form></dialog>
+
+<dialog id="exportDlg" aria-labelledby="exH"><h2 id="exH">輸出 PDF</h2>
+  <fieldset><legend>要輸出的歌</legend><div id="pick"></div></fieldset>
+  <fieldset class="choice"><legend>檔案</legend>
+    <label><input type="radio" name="mode" value="one" checked><span>合併成一個</span></label>
+    <label><input type="radio" name="mode" value="each"><span>一首一個</span></label>
+  </fieldset>
+  <div class="row"><button id="exportGo" class="main">輸出 PDF</button><button class="text close">關閉</button></div>
+  <div id="exportOut" role="status"></div>
+</dialog>
+
+<dialog id="setDlg" aria-labelledby="stH"><h2 id="stH">設定</h2>
+  <label>Google 金鑰<input id="apiKey" type="password" class="field" autocomplete="off" spellcheck="false" placeholder="貼上從 Google AI Studio 複製的金鑰"></label>
+  <p class="note">金鑰只存在這台裝置，不會放進備份。還沒有的話，<a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">到 Google AI Studio 申請</a>。</p>
+  <fieldset><legend>AI 模型</legend><div id="models"></div></fieldset>
+  <div class="row"><button id="keySave" class="main">儲存並測試連線</button><button id="keyDel" class="text warn">刪除金鑰</button><button class="text close">關閉</button></div>
+  <p id="keyMsg" role="status"></p>
+</dialog>
+
+<dialog id="backupDlg" aria-labelledby="bkH"><h2 id="bkH">備份</h2>
+  <p>歌曲會自動存在這台裝置。要搬到另一台裝置，先在這裡匯出，再到那台匯入。</p>
+  <div class="row"><button id="bkOut" class="main">匯出備份</button><label class="filebtn">匯入備份<input id="bkIn" type="file" accept=".json,application/json"></label><button class="text close">關閉</button></div>
+  <p id="bkMsg" role="status"></p>
+</dialog>
+
+<div id="toast" role="status" hidden><span></span><button id="undo">復原</button></div>
+
+<script src="lib/pdf-lib.min.js"></script>
+<script src="lib/fontkit.umd.min.js"></script>
+<script src="samples.js"></script>
+<script src="layout.js"></script>
+<script src="gemini.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
