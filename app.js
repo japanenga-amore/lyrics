@@ -100,7 +100,7 @@ function drawPreview() {
   }).join('') + '</svg>').join('');
   const cut = Object.keys(SIZE).filter(k => sizes[k] !== s.sizes[k] && !(s.fill && k !== 'lead')); drawSizes();
   for (const k in SIZE) $('a-' + k).textContent = cut.includes(k) ? `實際 ${sizes[k]}` : '';
-  $('over').textContent = pages.length > 1 ? `歌詞較長，縮到好讀的最小字體後仍需 ${pages.length} 頁` : s.fill && s.lines.length ? '日文已自動放到最大' : cut.length ? '已自動縮到一頁' : '';
+  $('over').textContent = pages.length > 1 ? `歌詞較長，縮到好讀的最小字體後仍需 ${pages.length} 頁` : s.fill && s.lines.length ? '已自動填滿一頁' : cut.length ? '已自動縮到一頁' : '';
 }
 function drawLines() {
   const s = cur(), head = headOf(s), stars = starsOf(s);
@@ -126,7 +126,7 @@ $('sizes').innerHTML = Object.entries(SIZE).map(([k, v]) => `<div class="size"><
 $('sizes').addEventListener('input', e => {
   const k = e.target.dataset.k, v = Number(e.target.value); if (!v || v < SIZE[k].min || v > SIZE[k].max) return;
   const s = cur();
-  if (s.fill && (k === 'ja' || k === 'zh')) { s.sizes = {...shownSizes(s)}; s.fill = false; toast('已改成手動大小。想再自動放大，請勾選「日文自動放到最大，填滿一頁」'); }
+  if (s.fill && (k === 'ja' || k === 'zh')) { s.sizes = {...shownSizes(s)}; s.fill = false; toast('已改成手動大小。想再自動放大，請勾選「日文和中文一起放大，填滿一頁」'); }
   s.sizes[k] = v; drawPreview(); drawSizes(); save();
 });
 $('sizes').addEventListener('focusout', () => setTimeout(drawSizes));

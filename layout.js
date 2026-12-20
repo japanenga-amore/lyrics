@@ -116,9 +116,9 @@ function comfortSizes(song) {
   const c = largest(.7, hi, false) ?? largest(.45, hi, true);
   return c === null ? at(.7) : at(c);
 }
-// 自動填滿一頁：以日文最大為優先。從最大的日文開始試，中文和行距配合它讓出空間；
+// 自動填滿一頁：以日文最大為優先。從最大的日文開始試，中文至少維持日文的九成，兩者一起填滿一頁；
 // 日文定案後，中文盡量放大（不超過日文），最後剩餘的高度交給行距。行距不會小於使用者的設定。
-const AUTO = {zh: .72, noWrap: 13, wrapMax: 18}; // 中文至少是日文的幾倍、低於幾級才准換行、換行時日文上限
+const AUTO = {zh: .9, noWrap: 13, wrapMax: 18}; // 中文至少是日文的幾倍、低於幾級才准換行、換行時日文上限
 function fillSizes(song) {
   if (!song.lines.length) return null;
   const fits = (s, wrapOk) => { const l = layoutSong(song, s); return l.pages.length === 1 && (wrapOk || !l.wrapped); };
