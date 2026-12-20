@@ -111,12 +111,15 @@ function comfortSizes(song) {
     for (let i = 0; i < 10; i++) { const m = (lo + hi) / 2; fits(m, wrapOk) ? lo = m : hi = m; }
     return lo;
   };
+  // 放得下就完全照設定；按過「填滿一頁」的歌允許特別長的句子換行
+  const now = layoutSong(song, want);
+  if (now.pages.length === 1 && (!now.wrapped || song.baseLead !== undefined)) return {...want};
   const hi = Math.max(1, ...names.map(n => want[n] / SIZE[n].def)) + .01;
   // 先找不換行的大小；如果只因為某一句特別長就得縮很多，改成讓那一句換行
   const c = largest(.7, hi, false) ?? largest(.45, hi, true);
   return c === null ? at(.7) : at(c);
 }
-// 自動填滿一頁：日文和中文依預設比例（18：17）一起縮放，取放得下的最大一組，
+// 「填滿一頁」按鈕用：日文和中文依預設比例（18：17）一起縮放，取放得下的最大一組，
 // 剩餘的高度交給行距。行距不會小於使用者的設定。
 const AUTO = {noWrap: 13, wrapMax: 18}; // 低於幾級才准換行、換行時的日文上限
 function fillSizes(song) {
@@ -136,7 +139,7 @@ function fillSizes(song) {
   while (hi > lo) { const m = Math.ceil((lo + hi) / 2); if (fits({...best, lead: m}, wrapOk)) lo = m; else hi = m - 1; }
   return {...best, lead: lo};
 }
-function pageLayout(song) { const sizes = (song.fill !== false && fillSizes(song)) || comfortSizes(song); return {sizes, ...layoutSong(song, sizes)}; }
+function pageLayout(song) { const sizes = comfortSizes(song); return {sizes, ...layoutSong(song, sizes)}; }
 
 // 產生 PDF
 // ＊放在左邊界，歌詞的起點仍然對齊
