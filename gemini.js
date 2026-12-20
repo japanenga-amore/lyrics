@@ -1,8 +1,9 @@
 // 連接 Google Gemini。金鑰只存在這台裝置的瀏覽器，也只會送給 Google。
 const AI = {
   base: 'https://generativelanguage.googleapis.com/v1beta/models/',
-  models: {'gemini-4-hydrogen': 'Gemini 4 Hydrogen', 'gemini-3.8-flash': 'Gemini 3.8 Flash'},
-  timeout: 60000,
+  models: {'gemini-4-hydrogen': 'Gemini 4 Hydrogen', 'gemini-3.8-flash': 'Gemini 3.8 Flash', 'gemini-3.1-flash-lite': 'Gemini 3.1 Flash-Lite'},
+  backup: ['gemini-3.1-flash-lite', 'gemini-3.8-flash'], // 忙線時依序改用
+  timeout: 60000, quick: 25000, // 還有備援時只等 25 秒
   busyUntil: {}, // 剛忙線過的模型，十分鐘內先用另一個
 };
 class AiError extends Error { constructor(kind, msg) { super(msg); this.kind = kind; } }
@@ -17,8 +18,8 @@ heads 是歌名與歌手，lines 是歌詞；每一項有編號 i、原文 text�
 const item = {type: 'object', properties: {i: {type: 'integer'}, r: {type: 'array', items: {type: 'string'}}, zh: {type: 'string'}}, required: ['i', 'r', 'zh']};
 const AI_SCHEMA = {type: 'object', properties: {heads: {type: 'array', items: item}, lines: {type: 'array', items: item}}, required: ['heads', 'lines']};
 
-async function aiFetch(path, key, body, signal) {
-  const ctl = new AbortController(), t = setTimeout(() => ctl.abort('timeout'), AI.timeout), stop = () => ctl.abort('stop');
+async function aiFetch(path, key, body, signal, wait = AI.timeout) {
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort('timeout'), wait), stop = () => ctl.abort('stop');
   signal?.addEventListener('abort', stop);
   let res, data;
   try {
@@ -41,15 +42,15 @@ async function aiFetch(path, key, body, signal) {
 }
 const aiTest = (key, model) => aiFetch(model, key);
 
-async function aiAsk(payload, key, model, signal) {
+async function aiAsk(payload, key, model, signal, wait) {
   const make = config => ({systemInstruction: {parts: [{text: AI_RULES}]}, contents: [{role: 'user', parts: [{text: JSON.stringify(payload)}]}], generationConfig: config});
   const base = {responseMimeType: 'application/json', thinkingConfig: {thinkingLevel: 'LOW'}};
   let d;
-  try { d = await aiFetch(model + ':generateContent', key, make({...base, responseJsonSchema: AI_SCHEMA}), signal); }
+  try { d = await aiFetch(model + ':generateContent', key, make({...base, responseJsonSchema: AI_SCHEMA}), signal, wait); }
   catch (e) { // 若 Google 改了格式設定的寫法，退回只用文字說明格式
     if (e.kind !== 'bad') throw e;
     const b = make({responseMimeType: 'application/json'}); b.systemInstruction.parts[0].text += '\n只回傳 JSON：{"heads":[{"i":0,"r":["…"],"zh":""}],"lines":[{"i":0,"r":["…"],"zh":"…"}]}';
-    d = await aiFetch(model + ':generateContent', key, b, signal);
+    d = await aiFetch(model + ':generateContent', key, b, signal, wait);
   }
   const c = d.candidates?.[0], text = (c?.content?.parts || []).filter(p => !p.thought).map(p => p.text || '').join('');
   if (d.promptFeedback?.blockReason || !c || (c.finishReason && c.finishReason !== 'STOP')) throw new AiError('refused', 'Gemini 沒有回答這幾句。');
@@ -62,18 +63,18 @@ const goodRuby = s => /^[ぁ-ゖーゝゞ]+$/.test(s);
 
 // jobs：[{head:true|false, toks, zh}]。回傳 Map(job → {r:[…], zh})，沒成功的不在裡面。
 async function aiRun(jobs, {key, model, signal, onProgress, onSwitch}) {
-  const other = Object.keys(AI.models).find(m => m !== model), resting = m => (AI.busyUntil[m] || 0) > Date.now();
-  const done = new Map(); let calls = 0, switched = false, usedModel = resting(model) && !resting(other) ? other : model;
-  const swap = () => usedModel === model ? other : model;
+  const chain = [model, ...AI.backup.filter(m => m !== model)], resting = m => (AI.busyUntil[m] || 0) > Date.now();
+  chain.sort((a, b) => resting(a) - resting(b)); // 剛忙線過的排到後面
+  const done = new Map(); let calls = 0, at = 0, usedModel = chain[0];
   const ask = async payload => {
     for (;;) {
-      try { calls++; return await aiAsk(payload, key, usedModel, signal); }
+      try { calls++; return await aiAsk(payload, key, usedModel, signal, at < chain.length - 1 ? AI.quick : AI.timeout); }
       catch (e) {
         if (!['busy', 'quota', 'model'].includes(e.kind)) throw e;
-        // 忙線或次數用完就立刻換另一個模型，不原地等待；兩個都不行才停
+        // 忙線或次數用完就立刻換下一個模型，不原地等待；全都不行才停
         AI.busyUntil[usedModel] = Date.now() + 6e5;
-        if (switched) throw e;
-        switched = true; usedModel = swap(); onSwitch?.(AI.models[usedModel]);
+        if (at >= chain.length - 1) throw e;
+        usedModel = chain[++at]; onSwitch?.(AI.models[usedModel]);
       }
     }
   };

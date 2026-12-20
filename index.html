@@ -8,13 +8,13 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-180.png">
-<link rel="stylesheet" href="style.css?v=12201254">
+<link rel="stylesheet" href="style.css?v=12201259">
 </head>
 <body>
 <header class="bar">
   <h1>歌詞對照</h1>
   <nav id="songs" aria-label="歌曲"></nav>
-  <button id="add" class="quiet">加一首歌</button>
+  <div class="songbtns"><button id="add" class="quiet">加一首歌</button><button id="del" class="quiet warn" aria-label="刪除目前這首歌">刪除</button><button id="sortOpen" class="quiet">排序</button></div>
   <button id="setOpen" class="quiet">設定</button>
   <button id="backupOpen" class="quiet">備份</button>
   <button id="exportOpen" class="main">輸出 PDF</button>
@@ -45,7 +45,6 @@
     <fieldset class="sizes"><legend>字體大小與行距</legend><div id="sizes"></div>
       <div class="row"><button id="sizeReset" class="text">恢復預設</button><button id="sizeAll" class="text">套用到所有歌曲</button></div>
     </fieldset>
-    <div class="row songtools"><button id="left" class="text">往前移</button><button id="right" class="text">往後移</button><button id="del" class="text warn">刪除這首歌</button></div>
   </section>
 
   <section class="stage">
@@ -80,6 +79,12 @@
   <div id="exportOut" role="status"></div>
 </dialog>
 
+<dialog id="sortDlg" aria-labelledby="soH"><h2 id="soH">歌曲順序</h2>
+  <p class="note">按住右邊的把手上下拖動，輸出 PDF 時會照這個順序。</p>
+  <ol id="sortList"></ol>
+  <div class="row"><button class="main close">完成</button></div>
+</dialog>
+
 <dialog id="setDlg" aria-labelledby="stH"><h2 id="stH">設定</h2>
   <label>Google 金鑰<input id="apiKey" type="password" class="field" autocomplete="off" spellcheck="false" placeholder="貼上從 Google AI Studio 複製的金鑰"></label>
   <p class="note">金鑰只存在這台裝置，不會放進備份。還沒有的話，<a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">到 Google AI Studio 申請</a>。</p>
@@ -98,9 +103,9 @@
 
 <script src="lib/pdf-lib.min.js"></script>
 <script src="lib/fontkit.umd.min.js"></script>
-<script src="samples.js?v=12201254"></script>
-<script src="layout.js?v=12201254"></script>
-<script src="gemini.js?v=12201254"></script>
-<script src="app.js?v=12201254"></script>
+<script src="samples.js?v=12201259"></script>
+<script src="layout.js?v=12201259"></script>
+<script src="gemini.js?v=12201259"></script>
+<script src="app.js?v=12201259"></script>
 </body>
 </html>

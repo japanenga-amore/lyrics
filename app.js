@@ -66,7 +66,6 @@ function load(d) {
 function drawSongs() {
   $('songs').innerHTML = state.songs.map(s => `<button data-id="${s.id}" aria-current="${s.id === cur().id}">${esc(nameOf(s))}</button>`).join('');
   $('songs').querySelector('[aria-current=true]')?.scrollIntoView({block: 'nearest', inline: 'nearest'});
-  const i = state.songs.indexOf(cur()); $('left').disabled = i === 0; $('right').disabled = i === state.songs.length - 1;
 }
 function drawPanel() {
   const s = cur(); $('title').value = plain(s.title); $('singer').value = plain(s.singer); drawParts(true);
@@ -116,7 +115,7 @@ function setView(v) {
 function redraw(all) { if (all) { drawSongs(); drawPanel(); } drawPreview(); drawLines(); save(); }
 function toast(t, undo) {
   clearTimeout(toastT); $('toast').firstElementChild.textContent = t; $('undo').hidden = !undo; $('toast').hidden = false;
-  toastT = setTimeout(() => { $('toast').hidden = true; gone = null; }, 7000);
+  toastT = setTimeout(() => { $('toast').hidden = true; gone = null; }, undo ? 15000 : 5000);
 }
 
 /* ---------- 操作 ---------- */
@@ -189,10 +188,36 @@ async function generate(only) {
 }
 $('gen').onclick = () => generate();
 document.addEventListener('click', e => { const v = e.target.closest('[data-view]'); if (v) setView(v.dataset.view); if (e.target.closest('.close')) e.target.closest('dialog').close(); });
-$('songs').onclick = e => { const b = e.target.closest('button'); if (b) { state.cur = b.dataset.id; redraw(true); } };
+$('songs').onclick = e => { if ($('songs').dataset.moved) return; const b = e.target.closest('button'); if (b) { state.cur = b.dataset.id; redraw(true); } };
 $('add').onclick = () => { const s = newSong(cur().sizes); state.songs.push(s); state.cur = s.id; setView('input'); redraw(true); $('title').focus(); };
-const move = d => { const a = state.songs, i = a.indexOf(cur()); [a[i], a[i + d]] = [a[i + d], a[i]]; drawSongs(); save(); };
-$('left').onclick = () => move(-1); $('right').onclick = () => move(1);
+// 拖動排序：上方的歌名用滑鼠左右拖，「排序」視窗用把手上下拖（手機也能用）
+function sortable(box, pick, vertical, done) {
+  let it = null, start = 0, moved = false;
+  const at = e => vertical ? e.clientY : e.clientX;
+  box.addEventListener('pointerdown', e => { it = e.button === 0 ? pick(e) : null; start = at(e); moved = false; });
+  box.addEventListener('pointermove', e => {
+    if (!it) return;
+    if (!moved) { if (Math.abs(at(e) - start) < 6) return; moved = true; it.classList.add('drag'); try { box.setPointerCapture(e.pointerId); } catch {} }
+    const others = [...box.children].filter(c => c !== it), next = others.find(c => { const r = c.getBoundingClientRect(); return at(e) < (vertical ? r.top + r.height / 2 : r.left + r.width / 2); });
+    if ((next || null) !== it.nextElementSibling) box.insertBefore(it, next || null);
+    const r = box.getBoundingClientRect(), lo = vertical ? r.top : r.left, hi = vertical ? r.bottom : r.right, step = at(e) < lo + 30 ? -10 : at(e) > hi - 30 ? 10 : 0;
+    if (step) vertical ? box.scrollTop += step : box.scrollLeft += step;
+  });
+  const end = () => { if (it && moved) { it.classList.remove('drag'); box.dataset.moved = 1; setTimeout(() => delete box.dataset.moved); done([...box.children].map(c => c.dataset.id)); } it = null; };
+  box.addEventListener('pointerup', end); box.addEventListener('pointercancel', end);
+}
+const reorder = ids => { state.songs.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id)); save(); drawSongs(); drawSort(); };
+function drawSort() {
+  $('sortList').innerHTML = state.songs.map((s, i, a) => `<li data-id="${s.id}"><span>${i + 1}. ${esc(nameOf(s))}</span><button data-d="-1" aria-label="往上移"${i ? '' : ' disabled'}>▲</button><button data-d="1" aria-label="往下移"${i < a.length - 1 ? '' : ' disabled'}>▼</button><button class="grip" aria-label="拖動調整順序"><i></i></button></li>`).join('');
+}
+sortable($('songs'), e => e.pointerType === 'mouse' ? e.target.closest('button') : null, false, reorder);
+sortable($('sortList'), e => e.target.closest('.grip')?.parentElement, true, reorder);
+$('sortOpen').onclick = () => { drawSort(); $('sortDlg').showModal(); };
+$('sortList').onclick = e => {
+  const d = +e.target.dataset.d; if (!d) return;
+  const id = e.target.parentElement.dataset.id, a = state.songs, i = a.findIndex(s => s.id === id); [a[i], a[i + d]] = [a[i + d], a[i]];
+  save(); drawSongs(); drawSort(); $('sortList').querySelector(`[data-id="${id}"] [data-d="${d}"]`)?.focus();
+};
 $('del').onclick = () => {
   const i = state.songs.indexOf(cur()), s = cur(); state.songs.splice(i, 1); if (!state.songs.length) state.songs.push(newSong());
   state.cur = state.songs[Math.min(i, state.songs.length - 1)].id; redraw(true); toast(`已刪除「${nameOf(s)}」`, true); gone = {s, i};

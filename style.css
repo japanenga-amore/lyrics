@@ -42,7 +42,6 @@ main{display:grid;grid-template-columns:372px minmax(0,1fr);align-items:start}
 #sizes{display:grid}.size{display:grid;grid-template-columns:72px 1fr 64px;gap:10px;align-items:center;min-height:44px;font-size:15px;color:var(--ink)}
 .size input[type=range]{width:100%;height:32px;margin:0;accent-color:var(--ai)}
 .size input[type=number]{width:100%;font:inherit;font-size:16px;height:36px;padding:0 4px;text-align:center;color:inherit;background:var(--field);border:1px solid var(--line);border-radius:6px}
-.songtools{border-top:1px solid var(--line);padding-top:10px}
 .stage{padding:12px 24px 48px}
 .stagebar{display:flex;gap:12px;align-items:center;min-height:46px;margin:0 auto 12px;max-width:760px}
 .desk-tabs button{color:var(--soft);padding:0 12px}.desk-tabs [aria-pressed=true]{color:var(--ink);font-weight:600;box-shadow:inset 0 -2px var(--ai);border-radius:0}
@@ -72,7 +71,7 @@ dialog form,dialog[open]{display:grid;gap:16px}
 #toast{position:fixed;left:50%;bottom:24px;translate:-50%;background:var(--ink);color:var(--panel);border-radius:8px;padding:4px 8px 4px 18px;display:flex;align-items:center;gap:8px;z-index:5;max-width:calc(100vw - 24px)}#toast button{font-weight:700;text-decoration:underline}
 
 @media(max-width:860px){
- .bar{flex-wrap:wrap;padding:8px 12px;position:static}h1{flex:1 0 max-content;margin:0}#songs{order:9;flex:1 1 calc(100% - 130px)}#add{order:10}.bar button{padding:0 12px}
+ .bar{flex-wrap:wrap;padding:8px 12px;position:static}h1{flex:1 0 max-content;margin:0}#songs{order:9;flex:1 1 100%}.songbtns{order:10;flex:1 1 100%}.songbtns button{flex:1}.bar button{padding:0 12px}
  .mobile-tabs{display:grid;grid-template-columns:repeat(3,1fr);position:sticky;top:0;z-index:3;background:var(--panel);border-bottom:1px solid var(--line)}
  .mobile-tabs button{border-radius:0;color:var(--soft)}.mobile-tabs [aria-pressed=true]{color:var(--ink);font-weight:600;box-shadow:inset 0 -3px var(--ai)}
  main{display:block}.panel{min-height:0;border:0;padding:16px}.desk-tabs{display:none}
@@ -87,3 +86,11 @@ dialog form,dialog[open]{display:grid;gap:16px}
 a{color:var(--ai)}#models label{display:flex;align-items:center;gap:10px;min-height:44px;font-size:16px;color:var(--ink);cursor:pointer}#models input{width:20px;height:20px;accent-color:var(--ai)}
 .lnbar{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap}
 .ln.todo input:not([type]){border-style:dashed}
+.songbtns{display:flex;gap:8px}
+#songs button{touch-action:pan-x;user-select:none;-webkit-user-select:none}
+.drag{opacity:.55;outline:2px solid var(--ai);outline-offset:-2px}
+#sortList{list-style:none;margin:0;padding:0;max-height:50vh;overflow:auto}
+#sortList li{display:flex;align-items:center;gap:4px;min-height:52px;border-top:1px solid var(--line);background:var(--panel)}
+#sortList span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#sortList button{padding:0;width:44px;color:var(--soft)}#sortList button:disabled{opacity:.3;cursor:default}
+#sortList .grip{touch-action:none;cursor:grab;display:grid;place-items:center}.grip i{width:20px;height:12px;border-block:2px solid;position:relative}.grip i::after{content:"";position:absolute;inset:3px 0 auto;border-top:2px solid}
