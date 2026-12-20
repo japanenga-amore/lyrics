@@ -78,7 +78,7 @@ function layoutSong(song, sizes = song.sizes) {
   const full = song.lines.map(l => [setRuby(l.ja, sizes.ja, sizes.ruby, 'jp', 1e6)[0].w, textWidth(l.zh, sizes.zh, 'tc')]);
   const ja = Math.max(0, ...full.map(f => f[0])), zh = Math.max(0, ...full.map(f => f[1]));
   const room = inner - PAGE.gap;
-  const jaW = Math.max(Math.min(room * .5, room - zh), Math.min(ja, room - Math.min(zh, room * .42)));
+  let jaW = Math.max(room * .5, Math.min(ja, room - Math.min(zh, room * .42)));
   const zhX = PAGE.mx + jaW + PAGE.gap, zhW = room - jaW;
 
   const stars = starsOf(song);
@@ -111,33 +111,10 @@ function comfortSizes(song) {
     for (let i = 0; i < 10; i++) { const m = (lo + hi) / 2; fits(m, wrapOk) ? lo = m : hi = m; }
     return lo;
   };
-  // 放得下就完全照設定；按過「填滿一頁」的歌允許特別長的句子換行
-  const now = layoutSong(song, want);
-  if (now.pages.length === 1 && (!now.wrapped || song.baseLead !== undefined)) return {...want};
   const hi = Math.max(1, ...names.map(n => want[n] / SIZE[n].def)) + .01;
   // 先找不換行的大小；如果只因為某一句特別長就得縮很多，改成讓那一句換行
   const c = largest(.7, hi, false) ?? largest(.45, hi, true);
   return c === null ? at(.7) : at(c);
-}
-// 「填滿一頁」按鈕用：日文和中文依預設比例（18：17）一起縮放，取放得下的最大一組，
-// 剩餘的高度交給行距。行距不會小於使用者的設定。
-const AUTO = {noWrap: 13, wrapMax: 18}; // 低於幾級才准換行、換行時的日文上限
-function fillSizes(song) {
-  if (!song.lines.length) return null;
-  const fits = (s, wrapOk) => { const l = layoutSong(song, s); return l.pages.length === 1 && (wrapOk || !l.wrapped); };
-  const search = (from, to, wrapOk) => {
-    for (let ja = from; ja >= to; ja -= .5) {
-      const zh = Math.max(SIZE.zh.min, Math.round(ja * SIZE.zh.def / SIZE.ja.def * 2) / 2), s = {...song.sizes, ja, zh};
-      if (fits(s, wrapOk)) return s;
-    }
-    return null;
-  };
-  let wrapOk = false, best = search(SIZE.ja.max, AUTO.noWrap, false);
-  if (!best) { wrapOk = true; best = search(AUTO.wrapMax, SIZE.ja.min, true); }
-  if (!best) return best;
-  let lo = best.lead, hi = Math.max(best.lead, SIZE.lead.max);
-  while (hi > lo) { const m = Math.ceil((lo + hi) / 2); if (fits({...best, lead: m}, wrapOk)) lo = m; else hi = m - 1; }
-  return {...best, lead: lo};
 }
 function pageLayout(song) { const sizes = comfortSizes(song); return {sizes, ...layoutSong(song, sizes)}; }
 
