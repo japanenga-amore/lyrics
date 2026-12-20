@@ -81,7 +81,7 @@ function drawParts(fill) {
 const shownSizes = s => ready && s.fill && s.lines.length ? pageLayout(s).sizes : s.sizes;
 function drawSizes() {
   // 自動填滿時，日文和中文的滑桿顯示實際大小；行距顯示使用者的設定，旁邊標實際值
-  const s = cur(), v = {...shownSizes(s), lead: s.sizes.lead}; $('fill').checked = s.fill;
+  const s = cur(), v = {...shownSizes(s), lead: s.sizes.lead};
   for (const k in SIZE) { $('r-' + k).value = v[k]; if (document.activeElement !== $('n-' + k)) $('n-' + k).value = v[k]; }
 }
 function drawPreview() {
@@ -126,11 +126,10 @@ $('sizes').innerHTML = Object.entries(SIZE).map(([k, v]) => `<div class="size"><
 $('sizes').addEventListener('input', e => {
   const k = e.target.dataset.k, v = Number(e.target.value); if (!v || v < SIZE[k].min || v > SIZE[k].max) return;
   const s = cur();
-  if (s.fill && (k === 'ja' || k === 'zh')) { s.sizes = {...shownSizes(s)}; s.fill = false; toast('已改成手動大小。想再自動放大，請勾選「日文和中文一起放大，填滿一頁」'); }
+  if (s.fill && (k === 'ja' || k === 'zh')) { s.sizes = {...shownSizes(s)}; s.fill = false; toast('已改成手動大小。想再自動填滿一頁，請按「恢復預設」'); }
   s.sizes[k] = v; drawPreview(); drawSizes(); save();
 });
 $('sizes').addEventListener('focusout', () => setTimeout(drawSizes));
-$('fill').onchange = e => { const s = cur(); if (!e.target.checked) s.sizes = {...shownSizes(s)}; s.fill = e.target.checked; drawPreview(); drawSizes(); save(); };
 $('sizeReset').onclick = () => { Object.assign(cur(), {sizes: defSizes(), fill: true}); drawPreview(); drawSizes(); save(); };
 $('sizeAll').onclick = () => { state.songs.forEach(s => { s.sizes = {...cur().sizes}; s.fill = cur().fill; }); save(); toast('已套用到所有歌曲'); };
 // 改名字時，沒有變動的漢字保留原本的注音

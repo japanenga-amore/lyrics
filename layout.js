@@ -116,19 +116,16 @@ function comfortSizes(song) {
   const c = largest(.7, hi, false) ?? largest(.45, hi, true);
   return c === null ? at(.7) : at(c);
 }
-// 自動填滿一頁：以日文最大為優先。從最大的日文開始試，中文至少維持日文的九成，兩者一起填滿一頁；
-// 日文定案後，中文盡量放大（不超過日文），最後剩餘的高度交給行距。行距不會小於使用者的設定。
-const AUTO = {zh: .9, noWrap: 13, wrapMax: 18}; // 中文至少是日文的幾倍、低於幾級才准換行、換行時日文上限
+// 自動填滿一頁：日文和中文依預設比例（18：17）一起縮放，取放得下的最大一組，
+// 剩餘的高度交給行距。行距不會小於使用者的設定。
+const AUTO = {noWrap: 13, wrapMax: 18}; // 低於幾級才准換行、換行時的日文上限
 function fillSizes(song) {
   if (!song.lines.length) return null;
   const fits = (s, wrapOk) => { const l = layoutSong(song, s); return l.pages.length === 1 && (wrapOk || !l.wrapped); };
   const search = (from, to, wrapOk) => {
     for (let ja = from; ja >= to; ja -= .5) {
-      const s = {...song.sizes, ja}, lo = Math.max(SIZE.zh.min, Math.ceil(ja * AUTO.zh * 2) / 2);
-      if (!fits({...s, zh: lo}, wrapOk)) continue;
-      let zh = Math.max(lo, Math.floor(ja * .95 * 2) / 2);
-      while (zh > lo && !fits({...s, zh}, wrapOk)) zh -= .5;
-      return {...s, zh};
+      const zh = Math.max(SIZE.zh.min, Math.round(ja * SIZE.zh.def / SIZE.ja.def * 2) / 2), s = {...song.sizes, ja, zh};
+      if (fits(s, wrapOk)) return s;
     }
     return null;
   };
