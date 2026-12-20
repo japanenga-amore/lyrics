@@ -249,22 +249,37 @@ async function saveFile(name, data, type) {
   if (bridge) { const d = await bridge; if (!d) throw Error('這個畫面不能下載檔案'); return d.save({filename: name, data: new Blob([data], {type})}); }
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], {type})); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 6e4);
 }
-const safe = s => s.replace(/[\\/:*?"<>|\x00-\x1f]/g, ' ').trim().slice(0, 60) || '歌詞';
+const safe = s => s.replace(/\.pdf\s*$/i, '').replace(/[\\/:*?"<>|\x00-\x1f]/g, ' ').replace(/^[. ]+|[. ]+$/g, '').slice(0, 80) || '歌詞';
 const today = () => { const d = new Date(); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(v => String(v).padStart(2, '0')).join('-'); };
 $('exportOpen').onclick = () => {
   $('pick').innerHTML = state.songs.map(s => `<label><input type="checkbox" value="${s.id}"${s.lines.length ? ' checked' : ' disabled'}>${esc(nameOf(s))}${s.lines.length ? '' : '（還沒有歌詞）'}</label>`).join('');
-  $('exportOut').textContent = ''; $('exportDlg').showModal();
+  named.clear(); drawNames(); $('exportOut').textContent = ''; $('exportDlg').showModal();
 };
+// 檔名：合併時一個欄位，一首一個時每首各一個；使用者改過的名稱會記住
+const named = new Map();
+const picked = () => state.songs.filter(s => $('pick').querySelector(`[value="${s.id}"]`)?.checked);
+function exportGroups() {
+  const songs = picked(), one = document.querySelector('[name=mode]:checked').value === 'one';
+  return (one ? (songs.length ? [songs] : []) : songs.map(s => [s])).map(g => {
+    const key = one ? 'all' : g[0].id; return {songs: g, key, name: named.get(key) ?? safe(g.length > 1 ? `歌詞對照 ${today()}` : nameOf(g[0]))};
+  });
+}
+function drawNames() {
+  $('names').innerHTML = exportGroups().map(g => `<label><input class="field" type="text" data-key="${g.key}" maxlength="80" autocomplete="off" value="${esc(g.name)}" aria-label="檔案名稱">.pdf</label>`).join('') || '<p class="note">先勾選要輸出的歌。</p>';
+}
+$('names').oninput = e => { named.set(e.target.dataset.key, e.target.value); $('exportOut').textContent = ''; };
+$('pick').onchange = () => { $('exportOut').textContent = ''; drawNames(); };
+document.querySelectorAll('[name=mode]').forEach(r => r.onchange = () => { $('exportOut').textContent = ''; drawNames(); });
 $('exportGo').onclick = async () => {
-  const out = $('exportOut'), songs = state.songs.filter(s => $('pick').querySelector(`[value="${s.id}"]`)?.checked);
-  if (!songs.length) { out.textContent = '請先勾選至少一首歌。'; return; }
+  const out = $('exportOut'), groups = exportGroups();
+  if (!groups.length) { out.textContent = '請先勾選至少一首歌。'; return; }
   if (!ready) { out.textContent = '字型還在載入，請稍等一下再按。'; return; }
   $('exportGo').disabled = true; out.textContent = '正在製作 PDF'; await new Promise(r => setTimeout(r, 30));
   try {
-    const groups = document.querySelector('[name=mode]:checked').value === 'one' ? [songs] : songs.map(s => [s]), used = {}, files = [];
+    const used = {}, files = [];
     for (const g of groups) {
-      let name = g.length > 1 ? `歌詞對照 ${today()}` : safe(nameOf(g[0])); used[name] = (used[name] || 0) + 1; if (used[name] > 1) name += ` ${used[name]}`;
-      files.push({name: name + '.pdf', data: await makePdf(g)});
+      let name = safe(g.name); used[name] = (used[name] || 0) + 1; if (used[name] > 1) name += ` ${used[name]}`;
+      files.push({name: name + '.pdf', data: await makePdf(g.songs)});
     }
     out.textContent = '';
     files.forEach(f => {
